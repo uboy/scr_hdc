@@ -1,0 +1,139 @@
+# key events from
+# https://gitee.com/openharmony/multimodalinput_input/blob/master/frameworks/proxy/events/src/key_event.cpp
+
+import cv2
+import time
+import subprocess
+
+
+def cmd(cmd_str):
+    proc = subprocess.Popen(
+        cmd_str.split(' '),
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        shell=True,
+    )
+    stdout, stderr = proc.communicate()
+    return stdout
+
+
+def cmd_async(cmd_str):
+    subprocess.Popen(
+        cmd_str.split(' '),
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        shell=True,
+    )
+
+
+def sound_incr():
+    cmd_str = f'hdc shell uinput -K -d 16 -i 10 -u 16'
+    cmd_async(cmd_str)
+    print(cmd_str)
+
+
+def sound_decr():
+    cmd_str = f'hdc shell uinput -K -d 17 -i 10 -u 17'
+    cmd_async(cmd_str)
+    print(cmd_str)
+
+
+def go_home():
+    cmd_str = f'hdc shell uinput -K -d 2 -u 2'
+    cmd_async(cmd_str)
+    print(cmd_str)
+
+
+def power():
+    cmd_str = f'hdc shell uinput -K -d 18 -u 18'
+    cmd(cmd_str)
+    cmd_str = f'hdc shell uinput -T -m 800 2560 800 500'
+    cmd(cmd_str)
+    print(cmd_str)
+
+
+def get_devtype():
+    cmd_str = f'hdc shell param get const.build.product'
+    dev_type = cmd(cmd_str).decode("utf-8").strip()
+    print(dev_type)
+    return dev_type
+
+
+def screenshot(img_name, width, height):
+    cmd(f'hdc shell snapshot_display -f /data/{img_name} -w {width} -h {height}')
+    cmd(f'hdc file recv /data/{img_name}')
+
+
+def onmouse(event, x, y, flags, param):
+    global pos_start, pos_end, time_start, time_end
+
+    x = int(x / scale_factor)
+    y = int(x / scale_factor)
+
+    if event == cv2.EVENT_RBUTTONDOWN:
+        cmd_str = f'hdc shell uinput -T -c {x} {y} 10'
+        cmd_async(cmd_str)
+        print(cmd_str)
+    elif event == cv2.EVENT_LBUTTONDOWN:
+        pos_start = (x, y)
+        time_start = time.time()
+    elif event == cv2.EVENT_LBUTTONUP:
+        pos_end = (x, y)
+        time_end = time.time()
+        if time_end - time_start > 0.5:
+            cmd_str = f'hdc shell uinput -T -g {pos_start[0]} {pos_start[1]} {pos_end[0]} {pos_end[1]} 500 1000'
+        else:
+            cmd_str = f'hdc shell uinput -T -g {pos_start[0]} {pos_start[1]} {pos_end[0]} {pos_end[1]} 50'
+        cmd_async(cmd_str)
+        print(cmd_str)
+
+
+if __name__ == '__main__':
+    pos_start = None
+    pos_end = None
+    img_name = f'screen.jpeg'  # screenshot filename
+    scale_factor = 0.3  # scale ration relative to screen resolution of device
+    dev_type = get_devtype()  # device type (WGR/NOH/OCE)
+    if dev_type == 'WGR':
+        width = 2560
+        height = 1600
+    elif dev_type == 'NOAH' or dev_type == 'NOH':
+        width = 1344
+        height = 1600
+    elif dev_type == 'OCE' or dev_type == 'OCEAN':
+        width = 1080
+        height = 2376
+    else:
+        width = 2560
+        height = 1600
+
+    width = int(width * scale_factor)
+    height = int(height * scale_factor)
+
+    power()
+    cv2_winname = f'scr hdc {dev_type}'
+    cv2.namedWindow(cv2_winname)
+    screenshot(img_name, width, height)
+    img = cv2.imread(cv2_winname)
+    cv2.imshow(cv2_winname, img)
+    cv2.setMouseCallback(cv2_winname, onmouse)
+    print("Press 'q' for Exit, '+' for Volume UP, '-' for Volume Down")
+
+    while True:
+        screenshot(img_name, width, height)
+        img = cv2.imread(f'{img_name}')
+        cv2.imshow('', img)
+        key = cv2.waitKey(1)
+        if key == ord('q'):
+            break
+        elif key == ord('+'):
+            sound_incr()
+        elif key == ord('-'):
+            sound_decr()
+        elif key == ord('h'):
+            go_home()
+
+    cv2.destroyAllWindows()
+    power()
