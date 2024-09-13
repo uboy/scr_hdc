@@ -1,0 +1,32 @@
+diff --git a/snapshot/src/snapshot_utils.cpp b/snapshot/src/snapshot_utils.cpp
+index e4c27b38f..512795cdd 100644
+--- a/snapshot/src/snapshot_utils.cpp
++++ b/snapshot/src/snapshot_utils.cpp
+@@ -75,7 +75,7 @@ void mission_error_exit(j_common_ptr cinfo)
+     longjmp(err->environment, 1);
+ }
+ 
+-const char *VALID_SNAPSHOT_PATH = "/data/local/tmp";
++const char *VALID_SNAPSHOT_PATH = "/";
+ const char *DEFAULT_SNAPSHOT_PREFIX = "/snapshot";
+ const char *VALID_SNAPSHOT_SUFFIX = ".jpeg";
+ const char *VALID_SNAPSHOT_PNG_SUFFIX = ".png";
+@@ -130,11 +130,13 @@ bool SnapShotUtils::CheckFileNameValid(const std::string& fileName, std::string
+         std::cout << "error: fileName " << fileName.c_str() << " invalid, realpath nullptr!" << std::endl;
+         return false;
+     }
+-    if (strncmp(realPath, VALID_SNAPSHOT_PATH, strlen(VALID_SNAPSHOT_PATH)) != 0) {
+-        std::cout << "error: fileName " << fileName.c_str() << " invalid, realpath "
+-            << realPath << " must dump at dir: " << VALID_SNAPSHOT_PATH << std::endl;
+-        return false;
+-    }
++    std::cout << "dmazur" << VALID_SNAPSHOT_PATH << std::endl;
++
++//    if (strncmp(realPath, VALID_SNAPSHOT_PATH, strlen(VALID_SNAPSHOT_PATH)) != 0) {
++//        std::cout << "error: fileName " << fileName.c_str() << " invalid, realpath "
++//            << realPath << " must dump at dir: " << VALID_SNAPSHOT_PATH << std::endl;
++//        return false;
++//    }
+ 
+     // check file suffix
+     const char *fileNameSuffix = fileName.c_str() + (fileName.length() - fileMinLength);
