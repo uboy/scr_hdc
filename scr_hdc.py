@@ -1,12 +1,20 @@
+#!/usr/bin/env python3
 # key events from
 # https://gitee.com/openharmony/multimodalinput_input/blob/master/frameworks/proxy/events/src/key_event.cpp
 
 import cv2
 import time
 import subprocess
+import argparse
 
-#hdc = 'hdc'
-hdc = 'hdc -s 10.13.64.44:8710'
+
+# Parse command-line arguments
+parser = argparse.ArgumentParser(description='Control your device over HDC.')
+parser.add_argument('--device_addr', type=str, help='IP and port of the remote device (format: ip:port), default port is 8710')
+args = parser.parse_args()
+
+# Define hdc command prefix based on device_addr
+hdc_command_prefix = f'hdc -s {args.device_addr}' if args.device_addr else 'hdc'
 
 def cmd(cmd_str):
     proc = subprocess.Popen(
@@ -31,41 +39,41 @@ def cmd_async(cmd_str):
 
 
 def sound_incr():
-    cmd_str = f'{hdc} shell uinput -K -d 16 -i 10 -u 16'
+    cmd_str = f'{hdc_command_prefix} shell uinput -K -d 16 -i 10 -u 16'
     cmd_async(cmd_str)
     print(cmd_str)
 
 
 def sound_decr():
-    cmd_str = f'{hdc} shell uinput -K -d 17 -i 10 -u 17'
+    cmd_str = f'{hdc_command_prefix} shell uinput -K -d 17 -i 10 -u 17'
     cmd_async(cmd_str)
     print(cmd_str)
 
 
 def go_home():
-    cmd_str = f'{hdc} shell uinput -K -d 2 -u 2'
+    cmd_str = f'{hdc_command_prefix} shell uinput -K -d 2 -u 2'
     cmd_async(cmd_str)
     print(cmd_str)
 
 
 def power():
-    cmd_str = f'{hdc} shell uinput -K -d 18 -u 18'
+    cmd_str = f'{hdc_command_prefix} shell uinput -K -d 18 -u 18'
     cmd(cmd_str)
-    cmd_str = f'{hdc} shell uinput -T -m 800 2560 800 500'
+    cmd_str = f'{hdc_command_prefix} shell uinput -T -m 800 2560 800 500'
     cmd(cmd_str)
     print(cmd_str)
 
 
 def get_devtype():
-    cmd_str = f'{hdc} shell param get const.build.product'
+    cmd_str = f'{hdc_command_prefix} shell param get const.build.product'
     dev_type = cmd(cmd_str).decode("utf-8").strip()
     print(dev_type)
     return dev_type
 
 
 def screenshot(img_name, width, height):
-    cmd(f'{hdc} shell snapshot_display -f {img_device_path}{img_name} -w {width} -h {height}')
-    cmd(f'{hdc} file recv {img_device_path}{img_name}')
+    cmd(f'{hdc_command_prefix} shell snapshot_display -f {img_device_path}{img_name} -w {width} -h {height}')
+    cmd(f'{hdc_command_prefix} file recv {img_device_path}{img_name}')
 
 
 def onmouse(event, x, y, flags, param):
@@ -75,7 +83,7 @@ def onmouse(event, x, y, flags, param):
     y = int(y / scale_factor)
 
     if event == cv2.EVENT_RBUTTONDOWN:
-        cmd_str = f'{hdc} shell uinput -T -c {x} {y} 10'
+        cmd_str = f'{hdc_command_prefix} shell uinput -T -c {x} {y} 10'
         cmd_async(cmd_str)
         print(cmd_str)
     elif event == cv2.EVENT_LBUTTONDOWN:
@@ -85,9 +93,9 @@ def onmouse(event, x, y, flags, param):
         pos_end = (x, y)
         time_end = time.time()
         if time_end - time_start > 0.5:
-            cmd_str = f'{hdc} shell uinput -T -g {pos_start[0]} {pos_start[1]} {pos_end[0]} {pos_end[1]} 500 1000'
+            cmd_str = f'{hdc_command_prefix} shell uinput -T -g {pos_start[0]} {pos_start[1]} {pos_end[0]} {pos_end[1]} 500 1000'
         else:
-            cmd_str = f'{hdc} shell uinput -T -g {pos_start[0]} {pos_start[1]} {pos_end[0]} {pos_end[1]} 50'
+            cmd_str = f'{hdc_command_prefix} shell uinput -T -g {pos_start[0]} {pos_start[1]} {pos_end[0]} {pos_end[1]} 50'
         cmd_async(cmd_str)
         print(cmd_str)
 
@@ -100,11 +108,11 @@ if __name__ == '__main__':
     scale_factor = 0.6  # scale ration relative to screen resolution of device
     dev_type = get_devtype()  # device type (WGR/NOH/OCE)
     power()
-    cmd(f'{hdc} setenforce Permissive') # allow to write screenshot to tmpfs
+    cmd(f'{hdc_command_prefix} setenforce Permissive') # allow to write screenshot to tmpfs
 
     # get display resolution through screenshot
-    cmd(f'{hdc} shell snapshot_display -f {img_device_path}{img_name}') # screenshot with full size
-    cmd(f'{hdc} file recv {img_device_path}{img_name}')
+    cmd(f'{hdc_command_prefix} shell snapshot_display -f {img_device_path}{img_name}') # screenshot with full size
+    cmd(f'{hdc_command_prefix} file recv {img_device_path}{img_name}')
     img = cv2.imread(img_name)
     device_screen_dimensions = img.shape
     height = device_screen_dimensions[0] # 0 - returns height, 1 - returns width
@@ -128,7 +136,7 @@ if __name__ == '__main__':
     width = int(width * scale_factor)
     height = int(height * scale_factor)
 
-    cv2_winname = f'scr {hdc} {dev_type}'
+    cv2_winname = f'ScreenCapture {hdc_command_prefix} {dev_type}'
     cv2.namedWindow(cv2_winname)
     screenshot(img_name, width, height)
     img = cv2.imread(img_name)
