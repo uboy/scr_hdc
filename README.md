@@ -1,110 +1,85 @@
 # scr_hdc
 
-## Description
+Screen mirroring and remote control for HarmonyOS / OpenHarmony devices over HDC — roughly
+what `scrcpy` does for Android, but built on the HDC (HarmonyOS Device Connector) toolchain.
 
-Control your device over HDC (Huawei Device Control).
+The script repeatedly grabs a screenshot from the device, shows it in an OpenCV window, and
+translates your mouse and keyboard input in that window back into `uinput` events on the
+device. Works with a locally connected device or with one attached to another host over the
+network.
 
-## Software Architecture
+## Features
 
-The software architecture involves using the Huawei Device Control (HDC) tool to send commands to a connected device. The script `scr_hdc.py` provides functions to interact with the device, such as controlling sound volume and navigating the home screen.
+- Live view of the device screen in a desktop window, scaled to 60% of the device resolution
+  (`scale_factor` in the script).
+- **Left click** — tap on the device at that point.
+- **Left click and drag** — swipe; holding longer than 0.5 s sends a slow drag instead of a
+  fast flick, which is what long-press-and-move gestures need.
+- **Right click** — tap with a longer press.
+- **Keyboard in the window**: `+` volume up, `-` volume down, `h` home screen, `q` quit.
+- Screen resolution is detected automatically from a full-size screenshot, so the window
+  matches the device without per-model configuration.
+- Device model (`WGR` / `NOH` / `OCE`) is read from the device and shown in the window title.
+- Wakes the device on start and locks it again on exit.
 
-## Installation
+## Requirements
 
-1. **Prerequisites**:
-   - Ensure you have HDC installed on your system.
-   - Install Python (preferably version 3.x).
-   - Install the required dependencies using `pip`. This can be done by running:
+- HDC installed and on `PATH`.
+- Python 3 with OpenCV:
 
-     ```bash
-     pip install -r requirements.txt
-     ```
+  ```bash
+  pip install -r requirements.txt
+  ```
 
-2. **Starting HDC Server**:
-   - If you are going to control a remote device connected to another host, start the HDC server on that host with:
+- The device connected over USB with debugging enabled, or reachable through an HDC server on
+  another host.
 
-     ```bash
-     hdc -l 4 -s 0.0.0.0:8710 start
-     ```
+Check that the device is visible:
 
-   - For local usage, ensure HDC is running locally.
+```bash
+hdc list targets
+```
 
-3. **Local Usage**:
-   - Connect your device via USB and enable debugging mode.
-   - Ensure that HDC recognizes the connected device by running:
+For a device attached to another machine, start an HDC server there first:
 
-     ```bash
-     hdc list targets
-     ```
+```bash
+hdc -l 4 -s 0.0.0.0:8710 start
+```
 
-## Instructions
+## Usage
 
-1. **Control Sound Volume**:
-   - Increase sound volume (local usage):
+The script has a single mode: it opens the mirroring window. There are no subcommands.
 
-     ```bash
-     python scr_hdc.py sound_incr
-     ```
+```bash
+# device connected to this machine
+python scr_hdc.py
 
-   - Increase sound volume (remote usage with IP and port):
+# device attached to another host running an HDC server
+python scr_hdc.py --device_addr 192.168.1.100:8710
+```
 
-     ```bash
-     python scr_hdc.py --device_addr 192.168.1.100:8710 sound_incr
-     ```
+| Argument | Meaning |
+|---|---|
+| `--device_addr` | `ip:port` of a remote HDC server; default port is 8710. Omit for a local device. |
 
-   - Decrease sound volume (local usage):
+Everything else is done inside the window with the mouse and the keys listed above.
 
-     ```bash
-     python scr_hdc.py sound_decr
-     ```
+## `snapshot_patched/`
 
-   - Decrease sound volume (remote usage with IP and port):
+The stock `snapshot_display` binary on some builds refuses to write into the path this script
+uses. `snapshot_patched/` holds a patch and a prepacked archive that work around it. The
+script also runs `setenforce Permissive` on start so the screenshot can be written to tmpfs —
+that lowers SELinux enforcement on the device for the session, so use it on development
+devices only.
 
-     ```bash
-     python scr_hdc.py --device_addr 192.168.1.100:8710 sound_decr
-     ```
+## Limitations
 
-2. **Navigate Home Screen**:
-   - Go to the home screen of the device (local usage):
+- Frame rate is limited by how fast HDC can take and transfer a screenshot; this is a control
+  tool, not a way to watch video.
+- No audio, no text input, no clipboard.
+- Not updated since late 2024; newer HarmonyOS builds may have changed `snapshot_display` or
+  `uinput` behaviour.
 
-     ```bash
-     python scr_hdc.py go_home
-     ```
+## License
 
-   - Go to the home screen of the device (remote usage with IP and port):
-
-     ```bash
-     python scr_hdc.py --device_addr 192.168.1.100:8710 go_home
-     ```
-
-3. **Power Button Press**:
-   - Simulate a power button press and tap at coordinates (800, 2560) (local usage):
-
-     ```bash
-     python scr_hdc.py power
-     ```
-
-   - Simulate a power button press and tap at coordinates (800, 2560) (remote usage with IP and port):
-
-     ```bash
-     python scr_hdc.py --device_addr 192.168.1.100:8710 power
-     ```
-
-4. **Get Device Type**:
-   - Retrieve the type of the connected device (local usage):
-
-     ```bash
-     python scr_hdc.py get_devtype
-     ```
-
-   - Retrieve the type of the connected device (remote usage with IP and port):
-
-     ```bash
-     python scr_hdc.py --device_addr 192.168.1.100:8710 get_devtype
-     ```
-
-## Contribution
-
-1. Fork the repository.
-2. Create a `Feat_xxx` branch for your feature or bug fix.
-3. Commit your code with meaningful commit messages.
-4. Create a Pull Request to the main branch.
+GPL-3.0, see `LICENSE`. HDC is a Huawei tool and is not part of this repository.
